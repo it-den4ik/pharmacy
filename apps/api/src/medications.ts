@@ -48,7 +48,7 @@ function normalizeSearchValue(value: string): string {
   return value.trim().toLocaleLowerCase("ru");
 }
 
-export function getMedicationStatus(expiryDate: string, quantity: number): { status: MedicationFilter; daysLeft: number } {
+function getMedicationStatus(expiryDate: string, quantity: number): { status: MedicationFilter; daysLeft: number } {
   const now = new Date();
   const todayTs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
   const expiryTs = toStartOfDayTimestamp(expiryDate);

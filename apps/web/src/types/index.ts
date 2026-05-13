@@ -1,4 +1,4 @@
-export type UserEntity = {
+type UserEntity = {
   id: string;
   name: string;
   email: string;

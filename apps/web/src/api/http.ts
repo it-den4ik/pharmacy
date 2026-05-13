@@ -8,10 +8,9 @@ const http = axios.create({
 });
 
 type RequestOptions = {
-  method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
+  method?: "GET" | "POST" | "PUT" | "DELETE";
   body?: unknown;
   params?: Record<string, string | number | boolean | undefined>;
-  headers?: Record<string, string>;
 };
 
 export async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
@@ -21,7 +20,6 @@ export async function request<T>(path: string, options: RequestOptions = {}): Pr
       method: options.method ?? "GET",
       data: options.body,
       params: options.params,
-      headers: options.headers,
     });
     return response.data;
   } catch (error) {
