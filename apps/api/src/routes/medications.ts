@@ -1,0 +1,101 @@
+import { Router } from "express";
+import { z } from "zod";
+import type { MedicationFilter, MedicationSortBy, SortOrder } from "../types.js";
+import { createMedication, deleteMedication, getMedicationStats, listMedications, sortMedications, updateMedication } from "../medications.js";
+import { getAuthorizedUserId } from "../request-auth.js";
+
+const upsertMedicationSchema = z.object({
+  name: z.string().min(2),
+  form: z.string().min(2),
+  dosage: z.string().min(1),
+  schedule: z.string().min(1),
+  quantity: z.number().int().min(0),
+  initialQuantity: z.number().int().min(1),
+  expiryDate: z.string().date(),
+});
+
+const filterValues: MedicationFilter[] = ["all", "expiring", "expired", "low"];
+const sortByValues: MedicationSortBy[] = ["name", "quantity", "expiryDate", "createdAt"];
+const sortOrderValues: SortOrder[] = ["asc", "desc"];
+
+export const medicationsRouter = Router();
+
+medicationsRouter.get("/stats", (req, res) => {
+  const userId = getAuthorizedUserId(req, res);
+  if (!userId) return;
+  return res.json({ stats: getMedicationStats(userId) });
+});
+
+medicationsRouter.get("/", (req, res) => {
+  const userId = getAuthorizedUserId(req, res);
+  if (!userId) return;
+
+  const search = typeof req.query.search === "string" ? req.query.search : "";
+  const queryFilter = typeof req.query.filter === "string" ? req.query.filter : "all";
+  const filter = filterValues.includes(queryFilter as MedicationFilter) ? (queryFilter as MedicationFilter) : "all";
+  const querySortBy = typeof req.query.sortBy === "string" ? req.query.sortBy : "createdAt";
+  const queryOrder = typeof req.query.order === "string" ? req.query.order : "desc";
+  const sortBy = sortByValues.includes(querySortBy as MedicationSortBy) ? (querySortBy as MedicationSortBy) : "createdAt";
+  const order = sortOrderValues.includes(queryOrder as SortOrder) ? (queryOrder as SortOrder) : "desc";
+  const pageRaw = Number(req.query.page ?? 1);
+  const perPageRaw = Number(req.query.perPage ?? 10);
+  const page = Number.isFinite(pageRaw) && pageRaw > 0 ? Math.floor(pageRaw) : 1;
+  const perPage = Number.isFinite(perPageRaw) && perPageRaw > 0 ? Math.min(Math.floor(perPageRaw), 100) : 10;
+
+  const sorted = sortMedications(listMedications(userId, search, filter), sortBy, order);
+  const total = sorted.length;
+  const totalPages = Math.max(1, Math.ceil(total / perPage));
+  const safePage = Math.min(page, totalPages);
+  const start = (safePage - 1) * perPage;
+  const items = sorted.slice(start, start + perPage);
+
+  return res.json({
+    items,
+    meta: {
+      total,
+      page: safePage,
+      perPage,
+      totalPages,
+    },
+  });
+});
+
+medicationsRouter.post("/", (req, res) => {
+  const userId = getAuthorizedUserId(req, res);
+  if (!userId) return;
+
+  const parsed = upsertMedicationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ message: "Невалидные данные лекарства" });
+  }
+
+  const medication = createMedication(userId, parsed.data);
+  return res.status(201).json({ medication });
+});
+
+medicationsRouter.put("/:id", (req, res) => {
+  const userId = getAuthorizedUserId(req, res);
+  if (!userId) return;
+
+  const parsed = upsertMedicationSchema.safeParse(req.body);
+  if (!parsed.success) {
+    return res.status(400).json({ message: "Невалидные данные лекарства" });
+  }
+
+  const medication = updateMedication(userId, req.params.id, parsed.data);
+  if (!medication) {
+    return res.status(404).json({ message: "Лекарство не найдено" });
+  }
+  return res.json({ medication });
+});
+
+medicationsRouter.delete("/:id", (req, res) => {
+  const userId = getAuthorizedUserId(req, res);
+  if (!userId) return;
+
+  const deleted = deleteMedication(userId, req.params.id);
+  if (!deleted) {
+    return res.status(404).json({ message: "Лекарство не найдено" });
+  }
+  return res.json({ success: true });
+});
