@@ -73,21 +73,6 @@ export async function getDrugProductById(userId: string, id: string): Promise<Dr
   return result.rows[0] ? rowToEntity(result.rows[0]) : null;
 }
 
-export async function createUserDrugProduct(
-  userId: string,
-  payload: { name: string; form: string; dosage: string; barcode?: string | null },
-): Promise<DrugProduct> {
-  const id = await findOrCreateUserDrugProduct(userId, {
-    name: payload.name,
-    form: payload.form,
-    dosage: payload.dosage,
-    barcode: payload.barcode ?? null,
-  });
-  const product = await getDrugProductById(userId, id);
-  if (!product) throw new Error("Не удалось создать препарат в справочнике");
-  return product;
-}
-
 export async function resolveDrugProductId(
   userId: string,
   input: {

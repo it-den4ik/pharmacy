@@ -77,25 +77,12 @@ export const useMedicationsStore = defineStore("medications", () => {
     await Promise.all([fetchItems(), fetchStats()]);
   }
 
-  function setSort(nextSortBy: MedicationSortBy) {
-    if (sortBy.value === nextSortBy) {
-      order.value = order.value === "asc" ? "desc" : "asc";
-      return;
-    }
-    sortBy.value = nextSortBy;
-    order.value = nextSortBy === "name" ? "asc" : "desc";
-  }
-
   function setPage(nextPage: number) {
     page.value = Math.max(1, Math.min(nextPage, totalPages.value));
   }
 
   function setPerPage(nextPerPage: number) {
     perPage.value = Math.max(1, nextPerPage);
-    page.value = 1;
-  }
-
-  function resetPagination() {
     page.value = 1;
   }
 
@@ -117,9 +104,7 @@ export const useMedicationsStore = defineStore("medications", () => {
     createItem,
     updateItem,
     deleteItem,
-    setSort,
     setPage,
     setPerPage,
-    resetPagination,
   };
 });

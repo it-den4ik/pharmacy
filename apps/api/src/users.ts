@@ -27,7 +27,7 @@ function mapRow(row: UserRow): UserEntity {
 }
 
 export function toPublicUser(user: UserEntity): UserPublic {
-  const { passwordHash, ...publicUser } = user;
+  const { passwordHash: _passwordHash, ...publicUser } = user;
   return publicUser;
 }
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, toRef } from "vue";
+import { toRef } from "vue";
 import { useBodyScrollLock } from "@/composables/useBodyScrollLock";
-import { UiButton, UiCard, UiInput } from "@/components/ui";
+import { UiButton, UiCard } from "@/components/ui";
+import MedicationFormFields from "@/components/medications/MedicationFormFields.vue";
 import MedicationProductFields from "@/components/medications/MedicationProductFields.vue";
 
 const props = defineProps<{
@@ -18,8 +19,6 @@ const props = defineProps<{
   errorMessage: string;
 }>();
 
-useBodyScrollLock(toRef(props, "open"));
-
 const emit = defineEmits<{
   close: [];
   submit: [];
@@ -33,34 +32,7 @@ const emit = defineEmits<{
   "update:expiryDate": [value: string];
 }>();
 
-const quantityValue = computed({
-  get: () => String(props.quantity),
-  set: (value: string) => {
-    const nextValue = Number(value);
-    if (!Number.isFinite(nextValue)) {
-      emit("update:quantity", 0);
-      return;
-    }
-    emit("update:quantity", Math.max(0, Math.floor(nextValue)));
-  },
-});
-
-function updateInitialQuantity(value: string | number) {
-  const parsed = Number(value);
-  const nextInitial = Number.isFinite(parsed) ? Math.max(1, Math.floor(parsed)) : 1;
-  emit("update:initialQuantity", nextInitial);
-  if (props.quantity > nextInitial) {
-    emit("update:quantity", nextInitial);
-  }
-}
-
-function increaseQuantity() {
-  emit("update:quantity", props.quantity + 1);
-}
-
-function decreaseQuantity() {
-  emit("update:quantity", Math.max(0, props.quantity - 1));
-}
+useBodyScrollLock(toRef(props, "open"));
 </script>
 
 <template>
@@ -81,70 +53,18 @@ function decreaseQuantity() {
           @update:form-value="emit('update:formValue', $event)"
           @update:dosage="emit('update:dosage', $event)"
         />
-
-        <label class="grid gap-1.5 md:col-span-2">
-          <span class="text-sm font-medium text-slate-700">Схема приема <span class="text-rose-600">*</span></span>
-          <UiInput
-            :model-value="props.schedule"
-            label="Схема приема"
-            :hide-label="true"
-            placeholder="Например: по 1 таблетке 2 раза в день"
-            @update:model-value="emit('update:schedule', String($event))"
-          />
-        </label>
-
-        <label class="grid gap-1.5">
-          <span class="text-sm font-medium text-slate-700">Количество в упаковке <span class="text-rose-600">*</span></span>
-          <UiInput
-            :model-value="props.initialQuantity"
-            type="number"
-            label="Количество в упаковке"
-            :hide-label="true"
-            placeholder="Например: 20"
-            min="1"
-            @update:model-value="updateInitialQuantity($event)"
-          />
-        </label>
-
-        <label class="grid gap-1.5">
-          <span class="text-sm font-medium text-slate-700">Текущее количество <span class="text-rose-600">*</span></span>
-          <div class="flex h-11 items-center rounded-xl border border-slate-300 bg-white">
-            <button
-              type="button"
-              class="grid h-full w-12 place-items-center text-xl text-slate-500 transition-colors hover:bg-slate-50"
-              @click="decreaseQuantity"
-            >
-              −
-            </button>
-            <input
-              v-model="quantityValue"
-              type="number"
-              min="0"
-              class="h-full flex-1 border-x border-slate-200 text-center text-base font-medium text-slate-900 outline-none md:text-sm"
-            />
-            <button
-              type="button"
-              class="grid h-full w-12 place-items-center text-xl text-slate-500 transition-colors hover:bg-slate-50"
-              @click="increaseQuantity"
-            >
-              +
-            </button>
-          </div>
-        </label>
-
-        <label class="grid gap-1.5 md:col-span-2">
-          <span class="text-sm font-medium text-slate-700">Срок годности <span class="text-rose-600">*</span></span>
-          <UiInput
-            :model-value="props.expiryDate"
-            type="date"
-            label="Срок годности"
-            :hide-label="true"
-            @update:model-value="emit('update:expiryDate', String($event))"
-          />
-        </label>
-
+        <MedicationFormFields
+          :schedule="props.schedule"
+          :initial-quantity="props.initialQuantity"
+          :quantity="props.quantity"
+          :expiry-date="props.expiryDate"
+          @update:schedule="emit('update:schedule', $event)"
+          @update:initial-quantity="emit('update:initialQuantity', $event)"
+          @update:quantity="emit('update:quantity', $event)"
+          @update:expiry-date="emit('update:expiryDate', $event)"
+        />
         <p v-if="props.errorMessage" class="md:col-span-2 text-sm text-red-600">{{ props.errorMessage }}</p>
-        <div class="md:col-span-2 flex justify-end gap-2">
+        <div class="flex justify-end gap-2 md:col-span-2">
           <UiButton type="button" variant="secondary" @click="emit('close')">Отмена</UiButton>
           <UiButton type="submit">{{ props.isEdit ? "Сохранить изменения" : "Добавить лекарство" }}</UiButton>
         </div>

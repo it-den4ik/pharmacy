@@ -1,20 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from "vue";
-import {
-  mdiAlertCircleOutline,
-  mdiCalendarClockOutline,
-  mdiCalendarBlank,
-} from "@mdi/js";
 import type { MedicationFilter, MedicationListItem, MedicationSortBy, MedicationUpsertPayload } from "@/types";
-import { SkeletonLoader, UiCard } from "@/components/ui";
 import { useIsMobile } from "@/composables/useIsMobile";
 import { useMedicationsStore } from "@/stores/medications";
-import AppIcon from "@/components/AppIcon.vue";
 import MedicationsFilters from "@/components/medications/MedicationsFilters.vue";
+import MedicationsStats from "@/components/medications/MedicationsStats.vue";
 import MedicationsTable from "@/components/medications/MedicationsTable.vue";
 import MedicationFormModal from "@/components/medications/MedicationFormModal.vue";
-import MedicationsFiltersMobile from "@/components/medications/mobile/MedicationsFiltersMobile.vue";
-import MedicationsStatsMobile from "@/components/medications/mobile/MedicationsStatsMobile.vue";
 import MedicationsTableMobile from "@/components/medications/mobile/MedicationsTableMobile.vue";
 import MedicationFormModalMobile from "@/components/medications/mobile/MedicationFormModalMobile.vue";
 
@@ -32,6 +24,7 @@ type MedicationFormState = {
 
 const isMobile = useIsMobile();
 const medicationsStore = useMedicationsStore();
+
 const filterOptions = [
   { value: "all", label: "Все" },
   { value: "expiring", label: "Скоро заканчивается срок" },
@@ -53,6 +46,7 @@ const perPageOptions = [
   { value: "20", label: "20" },
   { value: "50", label: "50" },
 ];
+
 const sortSelectValue = computed({
   get() {
     const suffix = medicationsStore.order === "asc" ? "asc" : "desc";
@@ -63,27 +57,22 @@ const sortSelectValue = computed({
   },
   set(value: string) {
     const [field, dir] = value.split("-");
-    const sortBy = (field as MedicationSortBy) ?? "createdAt";
-    medicationsStore.sortBy = sortBy;
+    medicationsStore.sortBy = (field as MedicationSortBy) ?? "createdAt";
     medicationsStore.order = dir === "asc" ? "asc" : "desc";
   },
 });
+
 const perPageSelectValue = computed({
-  get() {
-    return String(medicationsStore.perPage);
-  },
-  set(value: string) {
-    medicationsStore.setPerPage(Number(value));
-  },
+  get: () => String(medicationsStore.perPage),
+  set: (value: string) => medicationsStore.setPerPage(Number(value)),
 });
-const pageStart = computed(() => {
-  if (medicationsStore.total === 0) return 0;
-  return (medicationsStore.page - 1) * medicationsStore.perPage + 1;
-});
-const pageEnd = computed(() => {
-  if (medicationsStore.total === 0) return 0;
-  return Math.min(medicationsStore.page * medicationsStore.perPage, medicationsStore.total);
-});
+
+const pageStart = computed(() =>
+  medicationsStore.total === 0 ? 0 : (medicationsStore.page - 1) * medicationsStore.perPage + 1,
+);
+const pageEnd = computed(() =>
+  medicationsStore.total === 0 ? 0 : Math.min(medicationsStore.page * medicationsStore.perPage, medicationsStore.total),
+);
 
 const showModal = ref(false);
 const editId = ref<string | null>(null);
@@ -99,6 +88,8 @@ const form = reactive<MedicationFormState>({
   initialQuantity: 1,
   expiryDate: new Date().toISOString().slice(0, 10),
 });
+
+const FormModal = computed(() => (isMobile.value ? MedicationFormModalMobile : MedicationFormModal));
 
 function resetForm() {
   form.drugProductId = null;
@@ -199,6 +190,7 @@ const filtersProps = computed(() => ({
   sortValue: sortSelectValue.value,
   filterOptions,
   sortOptions,
+  stacked: isMobile.value,
 }));
 
 const modalProps = computed(() => ({
@@ -224,9 +216,7 @@ watch(
     medicationsStore.page,
     medicationsStore.perPage,
   ],
-  () => {
-    medicationsStore.fetchItems();
-  },
+  () => medicationsStore.fetchItems(),
 );
 
 onMounted(() => {
@@ -237,116 +227,54 @@ onMounted(() => {
 
 <template>
   <section class="space-y-3">
-    <template v-if="isMobile">
-      <div class="space-y-3">
-        <div>
-          <h1 class="text-2xl font-bold leading-tight text-slate-900">Мои лекарства</h1>
-          <p class="mt-1 text-sm text-slate-500">Ваш личный список лекарств с дозировкой, схемой приема и сроками годности.</p>
-        </div>
-        <MedicationsFiltersMobile
-          v-bind="filtersProps"
-          @update:search="medicationsStore.search = $event"
-          @update:filter="medicationsStore.filter = $event as MedicationFilter"
-          @update:sort-value="sortSelectValue = $event"
-          @create="openCreateModal"
-        />
+    <div :class="isMobile ? 'space-y-3' : 'flex flex-wrap items-start justify-between gap-3'">
+      <div>
+        <h1 :class="isMobile ? 'text-2xl font-bold leading-tight text-slate-900' : 'text-4xl font-bold leading-none text-slate-900'">
+          Мои лекарства
+        </h1>
+        <p class="mt-1 text-sm text-slate-500">
+          Ваш личный список лекарств с дозировкой, схемой приема и сроками годности.
+        </p>
       </div>
-
-      <MedicationsStatsMobile
-        :total="medicationsStore.stats.total"
-        :expiring="medicationsStore.stats.expiring"
-        :expired="medicationsStore.stats.expired"
-        :loading="medicationsStore.statsLoading"
+      <MedicationsFilters
+        v-bind="filtersProps"
+        @update:search="medicationsStore.search = $event"
+        @update:filter="medicationsStore.filter = $event as MedicationFilter"
+        @update:sort-value="sortSelectValue = $event"
+        @create="openCreateModal"
       />
+    </div>
 
-      <MedicationsTableMobile
-        v-bind="tableProps"
-        @edit="openEditModal"
-        @delete="handleDelete"
-        @update:per-page-value="perPageSelectValue = $event"
-        @prev-page="medicationsStore.setPage(medicationsStore.page - 1)"
-        @next-page="medicationsStore.setPage(medicationsStore.page + 1)"
-      />
-    </template>
+    <MedicationsStats
+      :total="medicationsStore.stats.total"
+      :expiring="medicationsStore.stats.expiring"
+      :expired="medicationsStore.stats.expired"
+      :loading="medicationsStore.statsLoading"
+      :compact="isMobile"
+    />
 
-    <template v-else>
-      <div class="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h1 class="text-4xl font-bold leading-none text-slate-900">Мои лекарства</h1>
-          <p class="mt-1 text-sm text-slate-500">Ваш личный список лекарств с дозировкой, схемой приема и сроками годности.</p>
-        </div>
-        <MedicationsFilters
-          v-bind="filtersProps"
-          @update:search="medicationsStore.search = $event"
-          @update:filter="medicationsStore.filter = $event as MedicationFilter"
-          @update:sort-value="sortSelectValue = $event"
-          @create="openCreateModal"
-        />
-      </div>
-
-      <div class="grid gap-3 md:grid-cols-3">
-        <UiCard class="flex items-start gap-4 rounded-xl p-3.5">
-          <div class="mb-2 inline-flex rounded-lg bg-emerald-50 p-2 text-emerald-600">
-            <AppIcon :path="mdiCalendarBlank" />
-          </div>
-          <div class="flex flex-col justify-center gap-2">
-            <p class="text-xs text-slate-500">Всего лекарств</p>
-            <SkeletonLoader v-if="medicationsStore.statsLoading" class="h-8 w-14" />
-            <p v-else class="text-2xl font-black leading-none">{{ medicationsStore.stats.total }}</p>
-            <p class="text-xs text-slate-500">в списке</p>
-          </div>
-        </UiCard>
-        <UiCard class="flex items-start gap-4 rounded-xl p-3.5">
-          <div class="mb-2 inline-flex rounded-lg bg-amber-50 p-2 text-amber-600">
-            <AppIcon :path="mdiCalendarClockOutline" />
-          </div>
-          <div class="flex flex-col justify-center gap-2">
-            <p class="text-xs text-slate-500">Срок заканчивается</p>
-            <SkeletonLoader v-if="medicationsStore.statsLoading" class="h-8 w-14" />
-            <p v-else class="text-2xl font-black leading-none">{{ medicationsStore.stats.expiring }}</p>
-            <p class="text-xs text-slate-500">в течении 30 дней</p>
-          </div>
-        </UiCard>
-        <UiCard class="flex items-start gap-4 rounded-xl p-3.5">
-          <div class="mb-2 inline-flex rounded-lg bg-rose-50 p-2 text-rose-600">
-            <AppIcon :path="mdiAlertCircleOutline" />
-          </div>
-          <div class="flex flex-col justify-center gap-2">
-            <p class="text-xs text-slate-500">Просрочено</p>
-            <SkeletonLoader v-if="medicationsStore.statsLoading" class="h-8 w-14" />
-            <p v-else class="text-2xl font-black leading-none">{{ medicationsStore.stats.expired }}</p>
-            <p class="text-xs text-slate-500">нужно проверить</p>
-          </div>
-        </UiCard>
-      </div>
-
-      <MedicationsTable
-        v-bind="tableProps"
-        @edit="openEditModal"
-        @delete="handleDelete"
-        @update:per-page-value="perPageSelectValue = $event"
-        @prev-page="medicationsStore.setPage(medicationsStore.page - 1)"
-        @next-page="medicationsStore.setPage(medicationsStore.page + 1)"
-      />
-    </template>
+    <MedicationsTableMobile
+      v-if="isMobile"
+      v-bind="tableProps"
+      @edit="openEditModal"
+      @delete="handleDelete"
+      @update:per-page-value="perPageSelectValue = $event"
+      @prev-page="medicationsStore.setPage(medicationsStore.page - 1)"
+      @next-page="medicationsStore.setPage(medicationsStore.page + 1)"
+    />
+    <MedicationsTable
+      v-else
+      v-bind="tableProps"
+      @edit="openEditModal"
+      @delete="handleDelete"
+      @update:per-page-value="perPageSelectValue = $event"
+      @prev-page="medicationsStore.setPage(medicationsStore.page - 1)"
+      @next-page="medicationsStore.setPage(medicationsStore.page + 1)"
+    />
   </section>
 
-  <MedicationFormModalMobile
-    v-if="isMobile"
-    v-bind="modalProps"
-    @close="showModal = false"
-    @submit="submitForm"
-    @update:drug-product-id="form.drugProductId = $event"
-    @update:name="form.name = $event"
-    @update:form-value="form.form = $event"
-    @update:dosage="form.dosage = $event"
-    @update:schedule="form.schedule = $event"
-    @update:initial-quantity="form.initialQuantity = $event"
-    @update:quantity="form.quantity = $event"
-    @update:expiry-date="form.expiryDate = $event"
-  />
-  <MedicationFormModal
-    v-else
+  <component
+    :is="FormModal"
     v-bind="modalProps"
     @close="showModal = false"
     @submit="submitForm"

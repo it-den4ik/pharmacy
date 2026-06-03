@@ -1,15 +1,11 @@
 <script setup lang="ts">
-import {
-  mdiChevronLeft,
-  mdiChevronRight,
-  mdiDeleteOutline,
-  mdiDotsVertical,
-  mdiPencilOutline,
-} from "@mdi/js";
+import { mdiDeleteOutline, mdiDotsVertical, mdiPencilOutline } from "@mdi/js";
 import { DropdownMenuContent, DropdownMenuItem, DropdownMenuPortal, DropdownMenuRoot, DropdownMenuTrigger } from "reka-ui";
 import type { MedicationListItem } from "@/types";
+import { formatMedicationStatus, medicationStatusClass } from "@/lib/medication-display";
 import AppIcon from "@/components/AppIcon.vue";
-import { UiButton, UiCard, UiSelect } from "@/components/ui";
+import MedicationsPagination from "@/components/medications/MedicationsPagination.vue";
+import { UiButton, UiCard } from "@/components/ui";
 
 type SelectOption = {
   value: string;
@@ -36,17 +32,6 @@ const emit = defineEmits<{
   "update:perPageValue": [value: string];
 }>();
 
-function formatStatus(item: MedicationListItem) {
-  if (item.status === "expired") return "просрочен";
-  if (item.status === "expiring") return `осталось ${item.daysLeft} дн`;
-  return `осталось ${item.daysLeft} дн`;
-}
-
-function statusColorClass(item: MedicationListItem) {
-  if (item.status === "expired") return "text-red-600";
-  if (item.status === "expiring") return "text-amber-600";
-  return "text-emerald-600";
-}
 </script>
 
 <template>
@@ -104,46 +89,28 @@ function statusColorClass(item: MedicationListItem) {
           <div class="text-right">
             <p class="text-xs text-slate-400">Срок годности</p>
             <p class="text-sm font-medium text-slate-800">{{ item.expiryDate }}</p>
-            <p class="text-xs font-semibold" :class="statusColorClass(item)">
-              {{ formatStatus(item) }}
+            <p class="text-xs font-semibold" :class="medicationStatusClass(item)">
+              {{ formatMedicationStatus(item) }}
             </p>
           </div>
         </div>
       </article>
     </div>
 
-    <div
+    <MedicationsPagination
       v-if="props.items.length"
-      class="flex flex-col gap-3 border-t border-slate-100 px-4 py-3 text-sm text-slate-500"
-    >
-      <p class="text-center">Показано {{ props.pageStart }}-{{ props.pageEnd }} из {{ props.total }}</p>
-      <div class="flex items-center justify-center gap-3">
-        <div class="w-[88px]">
-          <UiSelect
-            :model-value="props.perPageValue"
-            :options="props.perPageOptions"
-            @update:model-value="emit('update:perPageValue', String($event))"
-          />
-        </div>
-        <UiButton
-          variant="secondary"
-          class="grid h-7 w-7 place-items-center rounded-md px-0"
-          :disabled="props.page <= 1"
-          @click="emit('prevPage')"
-        >
-          <AppIcon :path="mdiChevronLeft" :size="16" />
-        </UiButton>
-        <span class="min-w-[64px] text-center text-xs text-slate-600"> {{ props.page }} / {{ props.totalPages }} </span>
-        <UiButton
-          variant="secondary"
-          class="grid h-7 w-7 place-items-center rounded-md px-0"
-          :disabled="props.page >= props.totalPages"
-          @click="emit('nextPage')"
-        >
-          <AppIcon :path="mdiChevronRight" :size="16" />
-        </UiButton>
-      </div>
-    </div>
+      stacked
+      :page="props.page"
+      :total-pages="props.totalPages"
+      :total="props.total"
+      :page-start="props.pageStart"
+      :page-end="props.pageEnd"
+      :per-page-value="props.perPageValue"
+      :per-page-options="props.perPageOptions"
+      @update:per-page-value="emit('update:perPageValue', $event)"
+      @prev-page="emit('prevPage')"
+      @next-page="emit('nextPage')"
+    />
 
     <div v-if="!props.items.length" class="p-8 text-center text-sm text-slate-500">
       {{ props.loading ? "Загрузка..." : "Список лекарств пуст. Добавьте первое лекарство." }}

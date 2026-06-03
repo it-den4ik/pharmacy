@@ -4,6 +4,7 @@ import { mdiBarcodeScan, mdiMagnify } from "@mdi/js";
 import type { DrugProduct } from "@/types";
 import * as drugProductsApi from "@/api/drug-products";
 import AppIcon from "@/components/AppIcon.vue";
+import { DEFAULT_DRUG_FORMS } from "@/constants/drug-forms";
 import { UiButton, UiInput, UiSelect } from "@/components/ui";
 import BarcodeScannerModal from "@/components/medications/BarcodeScannerModal.vue";
 
@@ -12,6 +13,7 @@ const props = defineProps<{
   name: string;
   formValue: string;
   dosage: string;
+  singleColumn?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -20,24 +22,6 @@ const emit = defineEmits<{
   "update:formValue": [value: string];
   "update:dosage": [value: string];
 }>();
-
-const DEFAULT_FORMS = [
-  "Таблетки",
-  "Капсулы",
-  "Сироп",
-  "Капли",
-  "Раствор",
-  "Суспензия",
-  "Порошок",
-  "Спрей",
-  "Мазь",
-  "Крем",
-  "Гель",
-  "Свечи",
-  "Ампулы",
-  "Пластырь",
-  "Ингалятор",
-];
 
 const SEARCH_DEBOUNCE_MS = 450;
 const SEARCH_MIN_LENGTH = 2;
@@ -49,7 +33,6 @@ const catalogForms = ref<string[]>([]);
 const searchLoading = ref(false);
 const showScanner = ref(false);
 const lookupError = ref("");
-/** Блокирует «проклик» в селект формы после выбора из справочника (iOS) */
 const lockFormSelect = ref(false);
 
 let searchTimer: ReturnType<typeof setTimeout> | null = null;
@@ -59,7 +42,7 @@ let searchRequestId = 0;
 const formOptions = computed(() => {
   const fromCatalog = catalogForms.value.map((form) => ({ value: form, label: form }));
   const merged = new Map<string, { value: string; label: string }>();
-  for (const option of [...fromCatalog, ...DEFAULT_FORMS.map((f) => ({ value: f, label: f }))]) {
+  for (const option of [...fromCatalog, ...DEFAULT_DRUG_FORMS.map((f) => ({ value: f, label: f }))]) {
     merged.set(option.value, option);
   }
   if (props.formValue && !merged.has(props.formValue)) {
@@ -72,7 +55,6 @@ const catalogLinked = computed(
   () => Boolean(props.drugProductId && props.name.trim() && props.formValue.trim() && props.dosage.trim()),
 );
 
-/** true после завершённого поиска с пустым ответом (не путать с закрытым списком подсказок) */
 const searchHadNoResults = ref(false);
 
 const showNotFoundHint = computed(
@@ -237,7 +219,7 @@ async function handleBarcodeScanned(barcode: string) {
 </script>
 
 <template>
-  <div class="grid gap-4 md:col-span-2 md:grid-cols-2">
+  <div :class="props.singleColumn ? 'grid gap-4' : 'grid gap-4 md:col-span-2 md:grid-cols-2'">
     <div class="md:col-span-2 space-y-2" data-product-search>
       <div class="flex items-center justify-between gap-2">
         <span class="text-sm font-medium text-slate-700">Название препарата <span class="text-rose-600">*</span></span>

@@ -1,4 +1,4 @@
-import type { DrugProduct, DrugProductFormsResponse, DrugProductListResponse } from "@/types";
+import type { DrugProductFormsResponse, DrugProductListResponse } from "@/types";
 import { request } from "./http";
 
 export function searchDrugProducts(search: string) {
@@ -16,17 +16,5 @@ export function findDrugProductByBarcode(barcode: string) {
 export function getDrugProductForms(name: string) {
   return request<DrugProductFormsResponse>("/drug-products/forms", {
     params: { name: name.trim() || undefined },
-  });
-}
-
-export function createDrugProduct(payload: {
-  name: string;
-  form: string;
-  dosage: string;
-  barcode?: string | null;
-}) {
-  return request<{ product: DrugProduct }>("/drug-products", {
-    method: "POST",
-    body: payload,
   });
 }

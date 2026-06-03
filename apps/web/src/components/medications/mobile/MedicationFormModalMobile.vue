@@ -2,7 +2,8 @@
 import { computed, ref, toRef } from "vue";
 import { useBodyScrollLock } from "@/composables/useBodyScrollLock";
 import { useBottomSheetDrag } from "@/composables/useBottomSheetDrag";
-import { UiButton, UiInput } from "@/components/ui";
+import { UiButton } from "@/components/ui";
+import MedicationFormFields from "@/components/medications/MedicationFormFields.vue";
 import MedicationProductFields from "@/components/medications/MedicationProductFields.vue";
 
 const props = defineProps<{
@@ -53,35 +54,6 @@ const backdropStyle = computed(() => {
   const progress = Math.min(1, dragOffset.value / distance);
   return { opacity: String(0.4 * (1 - progress)) };
 });
-
-const quantityValue = computed({
-  get: () => String(props.quantity),
-  set: (value: string) => {
-    const nextValue = Number(value);
-    if (!Number.isFinite(nextValue)) {
-      emit("update:quantity", 0);
-      return;
-    }
-    emit("update:quantity", Math.max(0, Math.floor(nextValue)));
-  },
-});
-
-function updateInitialQuantity(value: string | number) {
-  const parsed = Number(value);
-  const nextInitial = Number.isFinite(parsed) ? Math.max(1, Math.floor(parsed)) : 1;
-  emit("update:initialQuantity", nextInitial);
-  if (props.quantity > nextInitial) {
-    emit("update:quantity", nextInitial);
-  }
-}
-
-function increaseQuantity() {
-  emit("update:quantity", props.quantity + 1);
-}
-
-function decreaseQuantity() {
-  emit("update:quantity", Math.max(0, props.quantity - 1));
-}
 </script>
 
 <template>
@@ -125,7 +97,7 @@ function decreaseQuantity() {
           <div class="min-h-0 flex-1 overflow-y-auto overflow-x-hidden overscroll-contain px-4 pb-4">
             <div class="grid min-w-0 gap-4">
               <MedicationProductFields
-                class="!md:col-span-2 !md:grid-cols-1"
+                single-column
                 :drug-product-id="props.drugProductId"
                 :name="props.name"
                 :form-value="props.formValue"
@@ -135,83 +107,25 @@ function decreaseQuantity() {
                 @update:form-value="emit('update:formValue', $event)"
                 @update:dosage="emit('update:dosage', $event)"
               />
-
-              <label class="grid min-w-0 gap-1.5">
-                <span class="text-sm font-medium text-slate-700">Схема приема <span class="text-rose-600">*</span></span>
-                <UiInput
-                  :model-value="props.schedule"
-                  label="Схема приема"
-                  :hide-label="true"
-                  class="min-w-0 max-w-full"
-                  placeholder="Например: по 1 таблетке 2 раза в день"
-                  @update:model-value="emit('update:schedule', String($event))"
-                />
-              </label>
-
-              <label class="grid min-w-0 gap-1.5">
-                <span class="text-sm font-medium text-slate-700">Количество в упаковке <span class="text-rose-600">*</span></span>
-                <UiInput
-                  :model-value="props.initialQuantity"
-                  type="number"
-                  label="Количество в упаковке"
-                  :hide-label="true"
-                  class="min-w-0 max-w-full"
-                  placeholder="Например: 20"
-                  min="1"
-                  @update:model-value="updateInitialQuantity($event)"
-                />
-              </label>
-
-              <label class="grid min-w-0 gap-1.5">
-                <span class="text-sm font-medium text-slate-700">Текущее количество <span class="text-rose-600">*</span></span>
-                <div class="flex h-11 min-w-0 max-w-full items-center rounded-xl border border-slate-300 bg-white">
-                  <button
-                    type="button"
-                    class="grid h-full w-12 shrink-0 place-items-center text-xl text-slate-500 transition-colors hover:bg-slate-50"
-                    @click="decreaseQuantity"
-                  >
-                    −
-                  </button>
-                  <input
-                    v-model="quantityValue"
-                    type="number"
-                    min="0"
-                    class="h-full min-w-0 flex-1 border-x border-slate-200 text-center text-base font-medium text-slate-900 outline-none md:text-sm"
-                  />
-                  <button
-                    type="button"
-                    class="grid h-full w-12 shrink-0 place-items-center text-xl text-slate-500 transition-colors hover:bg-slate-50"
-                    @click="increaseQuantity"
-                  >
-                    +
-                  </button>
-                </div>
-              </label>
-
-              <label class="grid min-w-0 gap-1.5">
-                <span class="text-sm font-medium text-slate-700">Срок годности <span class="text-rose-600">*</span></span>
-                <UiInput
-                  :model-value="props.expiryDate"
-                  type="date"
-                  label="Срок годности"
-                  :hide-label="true"
-                  class="min-w-0 max-w-full [box-sizing:border-box]"
-                  @update:model-value="emit('update:expiryDate', String($event))"
-                />
-              </label>
-
+              <MedicationFormFields
+                single-column
+                :schedule="props.schedule"
+                :initial-quantity="props.initialQuantity"
+                :quantity="props.quantity"
+                :expiry-date="props.expiryDate"
+                @update:schedule="emit('update:schedule', $event)"
+                @update:initial-quantity="emit('update:initialQuantity', $event)"
+                @update:quantity="emit('update:quantity', $event)"
+                @update:expiry-date="emit('update:expiryDate', $event)"
+              />
               <p v-if="props.errorMessage" class="text-sm text-red-600">{{ props.errorMessage }}</p>
             </div>
           </div>
 
-          <div
-            class="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]"
-          >
+          <div class="shrink-0 border-t border-slate-200 bg-white px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]">
             <div class="flex flex-col-reverse gap-2">
               <UiButton type="button" variant="secondary" class="w-full" @click="animateClose">Отмена</UiButton>
-              <UiButton type="submit" class="w-full">
-                {{ props.isEdit ? "Сохранить" : "Добавить" }}
-              </UiButton>
+              <UiButton type="submit" class="w-full">{{ props.isEdit ? "Сохранить" : "Добавить" }}</UiButton>
             </div>
           </div>
         </form>

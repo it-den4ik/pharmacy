@@ -1,9 +1,8 @@
 import { Router } from "express";
 import { z } from "zod";
 import { hashPassword, signToken, verifyPassword, verifyToken } from "../auth.js";
+import { setAuthCookie } from "../auth-cookie.js";
 import { createUser, findUserByEmail, findUserById, toPublicUser } from "../users.js";
-
-const cookieSecure = (process.env.FRONTEND_URL ?? "").startsWith("https://");
 
 const registerSchema = z.object({
   name: z.string().min(2),
@@ -31,14 +30,7 @@ authRouter.post("/register", async (req, res) => {
   }
 
   const user = await createUser(name, email, hashPassword(password));
-  const token = signToken(user.id);
-  res.cookie("auth_token", token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: cookieSecure,
-    path: "/",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
+  setAuthCookie(res, signToken(user.id));
   return res.status(201).json({ user: toPublicUser(user) });
 });
 
@@ -54,14 +46,7 @@ authRouter.post("/login", async (req, res) => {
     return res.status(401).json({ message: "Неверный email или пароль" });
   }
 
-  const token = signToken(user.id);
-  res.cookie("auth_token", token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: cookieSecure,
-    path: "/",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
-  });
+  setAuthCookie(res, signToken(user.id));
   return res.json({ user: toPublicUser(user) });
 });
 

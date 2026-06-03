@@ -1,13 +1,10 @@
-type UserEntity = {
+export type UserPublic = {
   id: string;
   name: string;
   email: string;
-  passwordHash: string;
   createdAt: string;
   updatedAt: string;
 };
-
-export type UserPublic = Omit<UserEntity, "passwordHash">;
 
 export type RegisterPayload = {
   name: string;
@@ -24,15 +21,13 @@ export type AuthResponse = {
   user: UserPublic;
 };
 
-export type DrugProductSource = "system" | "user";
-
 export type DrugProduct = {
   id: string;
   name: string;
   form: string;
   dosage: string;
   barcode: string | null;
-  source: DrugProductSource;
+  source: "system" | "user";
   ownerUserId: string | null;
   createdAt: string;
   updatedAt: string;
