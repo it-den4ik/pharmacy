@@ -20,13 +20,14 @@ const sortOrderValues: SortOrder[] = ["asc", "desc"];
 
 export const medicationsRouter = Router();
 
-medicationsRouter.get("/stats", (req, res) => {
+medicationsRouter.get("/stats", async (req, res) => {
   const userId = getAuthorizedUserId(req, res);
   if (!userId) return;
-  return res.json({ stats: getMedicationStats(userId) });
+  const stats = await getMedicationStats(userId);
+  return res.json({ stats });
 });
 
-medicationsRouter.get("/", (req, res) => {
+medicationsRouter.get("/", async (req, res) => {
   const userId = getAuthorizedUserId(req, res);
   if (!userId) return;
 
@@ -42,7 +43,7 @@ medicationsRouter.get("/", (req, res) => {
   const page = Number.isFinite(pageRaw) && pageRaw > 0 ? Math.floor(pageRaw) : 1;
   const perPage = Number.isFinite(perPageRaw) && perPageRaw > 0 ? Math.min(Math.floor(perPageRaw), 100) : 10;
 
-  const sorted = sortMedications(listMedications(userId, search, filter), sortBy, order);
+  const sorted = sortMedications(await listMedications(userId, search, filter), sortBy, order);
   const total = sorted.length;
   const totalPages = Math.max(1, Math.ceil(total / perPage));
   const safePage = Math.min(page, totalPages);
@@ -60,7 +61,7 @@ medicationsRouter.get("/", (req, res) => {
   });
 });
 
-medicationsRouter.post("/", (req, res) => {
+medicationsRouter.post("/", async (req, res) => {
   const userId = getAuthorizedUserId(req, res);
   if (!userId) return;
 
@@ -69,11 +70,11 @@ medicationsRouter.post("/", (req, res) => {
     return res.status(400).json({ message: "Невалидные данные лекарства" });
   }
 
-  const medication = createMedication(userId, parsed.data);
+  const medication = await createMedication(userId, parsed.data);
   return res.status(201).json({ medication });
 });
 
-medicationsRouter.put("/:id", (req, res) => {
+medicationsRouter.put("/:id", async (req, res) => {
   const userId = getAuthorizedUserId(req, res);
   if (!userId) return;
 
@@ -82,18 +83,18 @@ medicationsRouter.put("/:id", (req, res) => {
     return res.status(400).json({ message: "Невалидные данные лекарства" });
   }
 
-  const medication = updateMedication(userId, req.params.id, parsed.data);
+  const medication = await updateMedication(userId, req.params.id, parsed.data);
   if (!medication) {
     return res.status(404).json({ message: "Лекарство не найдено" });
   }
   return res.json({ medication });
 });
 
-medicationsRouter.delete("/:id", (req, res) => {
+medicationsRouter.delete("/:id", async (req, res) => {
   const userId = getAuthorizedUserId(req, res);
   if (!userId) return;
 
-  const deleted = deleteMedication(userId, req.params.id);
+  const deleted = await deleteMedication(userId, req.params.id);
   if (!deleted) {
     return res.status(404).json({ message: "Лекарство не найдено" });
   }

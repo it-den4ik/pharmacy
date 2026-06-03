@@ -3,7 +3,7 @@ import cors from "cors";
 import cookieParser from "cookie-parser";
 import { authRouter } from "./routes/auth.js";
 import { medicationsRouter } from "./routes/medications.js";
-import "./db.js";
+import { closeDb, initDb, pool } from "./db.js";
 
 const app = express();
 const port = Number(process.env.PORT ?? 4000);
@@ -18,12 +18,38 @@ app.use(
 app.use(express.json());
 app.use(cookieParser());
 
-app.get("/health", (_req, res) => {
-  res.json({ status: "ok" });
+app.get("/health", async (_req, res) => {
+  try {
+    await pool.query("SELECT 1");
+    res.json({ status: "ok", database: "postgresql" });
+  } catch {
+    res.status(503).json({ status: "error", database: "postgresql" });
+  }
 });
+
 app.use("/auth", authRouter);
 app.use("/medications", medicationsRouter);
 
-app.listen(port, () => {
-  console.log(`API running on http://localhost:${port}`);
+async function main() {
+  await initDb();
+  app.listen(port, () => {
+    console.log(`API running on http://localhost:${port}`);
+  });
+}
+
+main().catch((error) => {
+  console.error("Failed to start API:", error);
+  process.exit(1);
+});
+
+async function shutdown() {
+  await closeDb();
+  process.exit(0);
+}
+
+process.on("SIGINT", () => {
+  void shutdown();
+});
+process.on("SIGTERM", () => {
+  void shutdown();
 });

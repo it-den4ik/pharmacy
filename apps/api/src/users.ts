@@ -1,15 +1,19 @@
 import { nanoid } from "nanoid";
 import type { UserEntity, UserPublic } from "./types.js";
-import { db } from "./db.js";
+import { pool } from "./db.js";
 
 type UserRow = {
   id: string;
   name: string;
   email: string;
   password_hash: string;
-  created_at: string;
-  updated_at: string;
+  created_at: Date | string;
+  updated_at: Date | string;
 };
+
+function toIsoString(value: Date | string): string {
+  return value instanceof Date ? value.toISOString() : value;
+}
 
 function mapRow(row: UserRow): UserEntity {
   return {
@@ -17,8 +21,8 @@ function mapRow(row: UserRow): UserEntity {
     name: row.name,
     email: row.email,
     passwordHash: row.password_hash,
-    createdAt: row.created_at,
-    updatedAt: row.updated_at,
+    createdAt: toIsoString(row.created_at),
+    updatedAt: toIsoString(row.updated_at),
   };
 }
 
@@ -27,17 +31,19 @@ export function toPublicUser(user: UserEntity): UserPublic {
   return publicUser;
 }
 
-export function findUserByEmail(email: string): UserEntity | null {
-  const row = db.prepare("SELECT * FROM users WHERE email = ?").get(email) as UserRow | undefined;
+export async function findUserByEmail(email: string): Promise<UserEntity | null> {
+  const result = await pool.query<UserRow>("SELECT * FROM users WHERE email = $1", [email]);
+  const row = result.rows[0];
   return row ? mapRow(row) : null;
 }
 
-export function findUserById(id: string): UserEntity | null {
-  const row = db.prepare("SELECT * FROM users WHERE id = ?").get(id) as UserRow | undefined;
+export async function findUserById(id: string): Promise<UserEntity | null> {
+  const result = await pool.query<UserRow>("SELECT * FROM users WHERE id = $1", [id]);
+  const row = result.rows[0];
   return row ? mapRow(row) : null;
 }
 
-export function createUser(name: string, email: string, passwordHash: string): UserEntity {
+export async function createUser(name: string, email: string, passwordHash: string): Promise<UserEntity> {
   const now = new Date().toISOString();
   const user: UserEntity = {
     id: nanoid(),
@@ -48,9 +54,10 @@ export function createUser(name: string, email: string, passwordHash: string): U
     updatedAt: now,
   };
 
-  db.prepare(
-    "INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)",
-  ).run(user.id, user.name, user.email, user.passwordHash, user.createdAt, user.updatedAt);
+  await pool.query(
+    "INSERT INTO users (id, name, email, password_hash, created_at, updated_at) VALUES ($1, $2, $3, $4, $5, $6)",
+    [user.id, user.name, user.email, user.passwordHash, user.createdAt, user.updatedAt],
+  );
 
   return user;
 }

@@ -28,4 +28,8 @@ coverage
 
 # Vite
 *.timestamp-*-*.mjs
-apps/api/data.sqlite
+
+# Env
+.env
+apps/api/.env
+apps/web/.env

@@ -6,6 +6,8 @@
     "apps/*"
   ],
   "scripts": {
+    "db:up": "docker compose up -d",
+    "db:down": "docker compose down",
     "dev": "npm-run-all -p dev:web dev:api",
     "dev:web": "npm run dev --workspace @pharmacy/web",
     "dev:api": "npm run dev --workspace @pharmacy/api",
