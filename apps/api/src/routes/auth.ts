@@ -3,6 +3,8 @@ import { z } from "zod";
 import { hashPassword, signToken, verifyPassword, verifyToken } from "../auth.js";
 import { createUser, findUserByEmail, findUserById, toPublicUser } from "../users.js";
 
+const cookieSecure = (process.env.FRONTEND_URL ?? "").startsWith("https://");
+
 const registerSchema = z.object({
   name: z.string().min(2),
   email: z.email(),
@@ -33,7 +35,8 @@ authRouter.post("/register", async (req, res) => {
   res.cookie("auth_token", token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: false,
+    secure: cookieSecure,
+    path: "/",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
   return res.status(201).json({ user: toPublicUser(user) });
@@ -55,7 +58,8 @@ authRouter.post("/login", async (req, res) => {
   res.cookie("auth_token", token, {
     httpOnly: true,
     sameSite: "lax",
-    secure: false,
+    secure: cookieSecure,
+    path: "/",
     maxAge: 7 * 24 * 60 * 60 * 1000,
   });
   return res.json({ user: toPublicUser(user) });
@@ -81,6 +85,6 @@ authRouter.get("/me", async (req, res) => {
 });
 
 authRouter.post("/logout", (_req, res) => {
-  res.clearCookie("auth_token");
+  res.clearCookie("auth_token", { path: "/" });
   return res.json({ success: true });
 });

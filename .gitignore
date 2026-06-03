@@ -33,3 +33,4 @@ coverage
 .env
 apps/api/.env
 apps/web/.env
+deploy/.env
