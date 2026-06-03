@@ -9,10 +9,12 @@ import type {
   SortOrder,
 } from "./types.js";
 import { pool } from "./db.js";
+import { resolveDrugProductId } from "./drug-products.js";
 
 type MedicationRow = {
   id: string;
   user_id: string;
+  drug_product_id: string;
   name: string;
   form: string;
   dosage: string;
@@ -23,6 +25,12 @@ type MedicationRow = {
   created_at: Date | string;
   updated_at: Date | string;
 };
+
+const MEDICATION_SELECT = `
+  SELECT m.*, p.name, p.form, p.dosage
+  FROM medications m
+  INNER JOIN drug_products p ON p.id = m.drug_product_id
+`;
 
 function toIsoString(value: Date | string): string {
   return value instanceof Date ? value.toISOString() : value;
@@ -39,6 +47,7 @@ function rowToEntity(row: MedicationRow): MedicationEntity {
   return {
     id: row.id,
     userId: row.user_id,
+    drugProductId: row.drug_product_id,
     name: row.name,
     form: row.form,
     dosage: row.dosage,
@@ -74,7 +83,7 @@ function getMedicationStatus(expiryDate: string, quantity: number): { status: Me
 export async function listMedications(userId: string, search: string, filter: MedicationFilter): Promise<MedicationListItem[]> {
   const normalizedSearch = normalizeSearchValue(search);
   const result = await pool.query<MedicationRow>(
-    "SELECT * FROM medications WHERE user_id = $1 ORDER BY created_at DESC",
+    `${MEDICATION_SELECT} WHERE m.user_id = $1 ORDER BY m.created_at DESC`,
     [userId],
   );
 
@@ -113,71 +122,57 @@ export async function getMedicationStats(userId: string): Promise<MedicationStat
 }
 
 export async function createMedication(userId: string, payload: MedicationUpsertPayload): Promise<MedicationEntity> {
+  const drugProductId = await resolveDrugProductId(userId, payload);
   const now = new Date().toISOString();
-  const medication: MedicationEntity = {
-    id: nanoid(),
-    userId,
-    name: payload.name.trim(),
-    form: payload.form.trim(),
-    dosage: payload.dosage.trim(),
-    schedule: payload.schedule.trim(),
-    quantity: payload.quantity,
-    initialQuantity: payload.initialQuantity,
-    expiryDate: payload.expiryDate,
-    createdAt: now,
-    updatedAt: now,
-  };
+  const id = nanoid();
 
   await pool.query(
     `INSERT INTO medications (
-      id, user_id, name, form, dosage, schedule, quantity, initial_quantity,
-      expiry_date, reminders_enabled, created_at, updated_at
-    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+      id, user_id, drug_product_id, schedule, quantity, initial_quantity,
+      expiry_date, created_at, updated_at
+    ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
     [
-      medication.id,
-      medication.userId,
-      medication.name,
-      medication.form,
-      medication.dosage,
-      medication.schedule,
-      medication.quantity,
-      medication.initialQuantity,
-      medication.expiryDate,
-      false,
-      medication.createdAt,
-      medication.updatedAt,
-    ],
-  );
-
-  return medication;
-}
-
-export async function updateMedication(userId: string, id: string, payload: MedicationUpsertPayload): Promise<MedicationEntity | null> {
-  const existing = await pool.query<MedicationRow>("SELECT * FROM medications WHERE id = $1 AND user_id = $2", [id, userId]);
-  if (!existing.rows[0]) return null;
-
-  const updatedAt = new Date().toISOString();
-  await pool.query(
-    `UPDATE medications SET
-      name = $1, form = $2, dosage = $3, schedule = $4, quantity = $5,
-      initial_quantity = $6, expiry_date = $7, reminders_enabled = $8, updated_at = $9
-    WHERE id = $10 AND user_id = $11`,
-    [
-      payload.name.trim(),
-      payload.form.trim(),
-      payload.dosage.trim(),
+      id,
+      userId,
+      drugProductId,
       payload.schedule.trim(),
       payload.quantity,
       payload.initialQuantity,
       payload.expiryDate,
-      false,
+      now,
+      now,
+    ],
+  );
+
+  const created = await pool.query<MedicationRow>(`${MEDICATION_SELECT} WHERE m.id = $1 AND m.user_id = $2`, [id, userId]);
+  return rowToEntity(created.rows[0]);
+}
+
+export async function updateMedication(userId: string, id: string, payload: MedicationUpsertPayload): Promise<MedicationEntity | null> {
+  const existing = await pool.query("SELECT id FROM medications WHERE id = $1 AND user_id = $2", [id, userId]);
+  if (!existing.rows[0]) return null;
+
+  const drugProductId = await resolveDrugProductId(userId, payload);
+  const updatedAt = new Date().toISOString();
+
+  await pool.query(
+    `UPDATE medications SET
+      drug_product_id = $1, schedule = $2, quantity = $3,
+      initial_quantity = $4, expiry_date = $5, updated_at = $6
+    WHERE id = $7 AND user_id = $8`,
+    [
+      drugProductId,
+      payload.schedule.trim(),
+      payload.quantity,
+      payload.initialQuantity,
+      payload.expiryDate,
       updatedAt,
       id,
       userId,
     ],
   );
 
-  const updated = await pool.query<MedicationRow>("SELECT * FROM medications WHERE id = $1 AND user_id = $2", [id, userId]);
+  const updated = await pool.query<MedicationRow>(`${MEDICATION_SELECT} WHERE m.id = $1 AND m.user_id = $2`, [id, userId]);
   return rowToEntity(updated.rows[0]);
 }
 

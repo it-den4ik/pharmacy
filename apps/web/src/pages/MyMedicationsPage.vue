@@ -18,7 +18,17 @@ import MedicationsStatsMobile from "@/components/medications/mobile/MedicationsS
 import MedicationsTableMobile from "@/components/medications/mobile/MedicationsTableMobile.vue";
 import MedicationFormModalMobile from "@/components/medications/mobile/MedicationFormModalMobile.vue";
 
-type EditableMedication = MedicationUpsertPayload & { id?: string };
+type MedicationFormState = {
+  id?: string;
+  drugProductId: string | null;
+  name: string;
+  form: string;
+  dosage: string;
+  schedule: string;
+  quantity: number;
+  initialQuantity: number;
+  expiryDate: string;
+};
 
 const isMobile = useIsMobile();
 const medicationsStore = useMedicationsStore();
@@ -79,7 +89,8 @@ const showModal = ref(false);
 const editId = ref<string | null>(null);
 const formError = ref("");
 
-const form = reactive<EditableMedication>({
+const form = reactive<MedicationFormState>({
+  drugProductId: null,
   name: "",
   form: "",
   dosage: "",
@@ -90,6 +101,7 @@ const form = reactive<EditableMedication>({
 });
 
 function resetForm() {
+  form.drugProductId = null;
   form.name = "";
   form.form = "";
   form.dosage = "";
@@ -107,6 +119,7 @@ function openCreateModal() {
 }
 
 function openEditModal(item: MedicationListItem) {
+  form.drugProductId = item.drugProductId;
   form.name = item.name;
   form.form = item.form;
   form.dosage = item.dosage;
@@ -145,6 +158,7 @@ async function submitForm() {
   }
 
   const payload: MedicationUpsertPayload = {
+    drugProductId: form.drugProductId ?? undefined,
     name: form.name,
     form: form.form,
     dosage: form.dosage,
@@ -190,6 +204,7 @@ const filtersProps = computed(() => ({
 const modalProps = computed(() => ({
   open: showModal.value,
   isEdit: Boolean(editId.value),
+  drugProductId: form.drugProductId,
   name: form.name,
   formValue: form.form,
   dosage: form.dosage,
@@ -321,6 +336,7 @@ onMounted(() => {
     v-bind="modalProps"
     @close="showModal = false"
     @submit="submitForm"
+    @update:drug-product-id="form.drugProductId = $event"
     @update:name="form.name = $event"
     @update:form-value="form.form = $event"
     @update:dosage="form.dosage = $event"
@@ -334,6 +350,7 @@ onMounted(() => {
     v-bind="modalProps"
     @close="showModal = false"
     @submit="submitForm"
+    @update:drug-product-id="form.drugProductId = $event"
     @update:name="form.name = $event"
     @update:form-value="form.form = $event"
     @update:dosage="form.dosage = $event"

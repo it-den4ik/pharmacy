@@ -16,9 +16,9 @@ defineProps<{
 </script>
 
 <template>
-  <label class="grid gap-1.5">
+  <label class="grid min-w-0 gap-1.5">
     <span v-if="!hideLabel" class="text-sm font-medium text-slate-700">{{ label }}</span>
-    <div class="relative">
+    <div class="relative min-w-0 max-w-full">
       <AppIcon
         v-if="leadingIconPath"
         :path="leadingIconPath"
@@ -32,7 +32,8 @@ defineProps<{
         :placeholder="placeholder"
         v-bind="$attrs"
         :class="[
-          'h-11 w-full rounded-xl border border-slate-300 bg-white text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20',
+          'box-border h-11 min-w-0 max-w-full w-full rounded-xl border border-slate-300 bg-white text-base md:text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20',
+          type === 'date' ? 'appearance-none' : '',
           leadingIconPath ? 'pl-10 pr-3' : 'px-3',
         ]"
       />

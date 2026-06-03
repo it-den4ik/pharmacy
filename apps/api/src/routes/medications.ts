@@ -5,9 +5,11 @@ import { createMedication, deleteMedication, getMedicationStats, listMedications
 import { getAuthorizedUserId } from "../request-auth.js";
 
 const upsertMedicationSchema = z.object({
-  name: z.string().min(2),
-  form: z.string().min(2),
-  dosage: z.string().min(1),
+  drugProductId: z.string().min(1).optional(),
+  name: z.string().min(2).optional(),
+  form: z.string().min(2).optional(),
+  dosage: z.string().min(1).optional(),
+  barcode: z.string().trim().min(8).max(32).optional().nullable(),
   schedule: z.string().min(1),
   quantity: z.number().int().min(0),
   initialQuantity: z.number().int().min(1),
@@ -70,8 +72,13 @@ medicationsRouter.post("/", async (req, res) => {
     return res.status(400).json({ message: "Невалидные данные лекарства" });
   }
 
-  const medication = await createMedication(userId, parsed.data);
-  return res.status(201).json({ medication });
+  try {
+    const medication = await createMedication(userId, parsed.data);
+    return res.status(201).json({ medication });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Не удалось добавить лекарство";
+    return res.status(400).json({ message });
+  }
 });
 
 medicationsRouter.put("/:id", async (req, res) => {
@@ -83,11 +90,16 @@ medicationsRouter.put("/:id", async (req, res) => {
     return res.status(400).json({ message: "Невалидные данные лекарства" });
   }
 
-  const medication = await updateMedication(userId, req.params.id, parsed.data);
-  if (!medication) {
-    return res.status(404).json({ message: "Лекарство не найдено" });
+  try {
+    const medication = await updateMedication(userId, req.params.id, parsed.data);
+    if (!medication) {
+      return res.status(404).json({ message: "Лекарство не найдено" });
+    }
+    return res.json({ medication });
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Не удалось обновить лекарство";
+    return res.status(400).json({ message });
   }
-  return res.json({ medication });
 });
 
 medicationsRouter.delete("/:id", async (req, res) => {

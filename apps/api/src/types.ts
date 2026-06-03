@@ -9,9 +9,24 @@ export type UserEntity = {
 
 export type UserPublic = Omit<UserEntity, "passwordHash">;
 
+export type DrugProductSource = "system" | "user";
+
+export type DrugProduct = {
+  id: string;
+  name: string;
+  form: string;
+  dosage: string;
+  barcode: string | null;
+  source: DrugProductSource;
+  ownerUserId: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
 export type MedicationEntity = {
   id: string;
   userId: string;
+  drugProductId: string;
   name: string;
   form: string;
   dosage: string;
@@ -33,9 +48,11 @@ export type MedicationListItem = MedicationEntity & {
 };
 
 export type MedicationUpsertPayload = {
-  name: string;
-  form: string;
-  dosage: string;
+  drugProductId?: string;
+  name?: string;
+  form?: string;
+  dosage?: string;
+  barcode?: string | null;
   schedule: string;
   quantity: number;
   initialQuantity: number;

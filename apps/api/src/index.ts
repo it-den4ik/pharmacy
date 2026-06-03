@@ -2,6 +2,7 @@ import express from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import { authRouter } from "./routes/auth.js";
+import { drugProductsRouter } from "./routes/drug-products.js";
 import { medicationsRouter } from "./routes/medications.js";
 import { closeDb, initDb, pool } from "./db.js";
 
@@ -30,6 +31,7 @@ app.get("/health", async (_req, res) => {
 });
 
 app.use("/auth", authRouter);
+app.use("/drug-products", drugProductsRouter);
 app.use("/medications", medicationsRouter);
 
 async function main() {
