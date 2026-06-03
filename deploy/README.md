@@ -43,3 +43,12 @@ docker compose -f docker-compose.prod.yml up -d --build
 ```
 
 Откройте http://localhost
+
+## Домен (pharmacy-plus.ru)
+
+1. **DNS** (панель Jino → Домены → pharmacy-plus.ru → DNS):
+   - `A` запись `@` → `195.161.62.152`
+   - `A` запись `www` → `195.161.62.152` (или CNAME `www` → `pharmacy-plus.ru`)
+2. **Nginx на VPS** — `deploy/nginx/host-proxy.conf` → `/etc/nginx/conf.d/pharmacy.conf`, `systemctl reload nginx`
+3. **API** — в `deploy/.env`: `FRONTEND_URL=http://pharmacy-plus.ru`, перезапуск: `docker compose ... up -d api`
+4. **HTTPS** — в панели Jino: **Домены** → **pharmacy-plus.ru** → **SSL-сертификат** → **Получить** (Let's Encrypt)
